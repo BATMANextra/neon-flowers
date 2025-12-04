@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blooming Roses with Rabbit - Neon Purple</title>
+<style>
+    html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background-color: #0a0a1a;
+    }
+    canvas { 
+        display: block; 
+        filter: contrast(1.2);
+    }
+    #instruction {
+        position: absolute;
+        bottom: 20px;
+        width: 100%;
+        text-align: center;
+        color: rgba(255, 255, 255, 0.7);
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        font-weight: 300;
+        letter-spacing: 2px;
+        pointer-events: none;
+        user-select: none;
+        text-shadow: 0 0 10px #9d00ff, 0 0 20px #9d00ff;
+        font-size: 14px;
+        z-index: 100;
+    }
+    #babeText {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        font-size: 100px;
+        font-weight: bold;
+        color: #ff00ff;
+        text-shadow: 0 0 20px #ff00ff, 0 0 40px #ff00ff, 0 0 60px #ff00ff;
+        font-family: 'Arial Black', sans-serif;
+        letter-spacing: 10px;
+        pointer-events: none;
+        user-select: none;
+        z-index: 50;
+        opacity: 1;
+        animation: neonPulse 2s ease-in-out infinite, fadeOut 3s forwards 2s;
+    }
+    @keyframes neonPulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.8; }
+    }
+    @keyframes fadeOut {
+        to { opacity: 0; }
+    }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="babeText">For u Baby</div>
+<div id="instruction"></div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+let width, height;
+let flowers = [];
+let particles = [];
+let mouseX = 0;
+
+// --- NEON PURPLE CONFIGURATIONS ---
+const config = {
+    flowerCount: 6,
+    growSpeed: 0.4,
+    bloomSpeed: 0.015,
+    stemColorDark: '#1a0033', // Dark purple
+    stemColorLight: '#9d00ff', // Bright purple
+    leafColorBase: '#330066', // Dark purple
+    leafColorTip: '#cc00ff', // Bright purple
+    petalColorDark: '#4a0072', // Deep purple
+    petalColorMid: '#9d00ff', // Neon purple
+    petalColorLight: '#ff66ff', // Pinkish purple
+    bgColor: '#0a0a1a',
+    neonGlow: 15
+};
+
+function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    initFlowers();
+    initParticles();
+    initRabbit();
+}
+
+window.addEventListener('resize', resize);
+canvas.addEventListener('mousemove', e => { 
+    mouseX = (e.clientX - width/2) * 0.03; 
+});
+canvas.addEventListener('click', () => { 
+    initFlowers(); 
+    initParticles();
+});
+
+// --- Particle System ---
+class Particle {
+    constructor() { 
+        this.reset(); 
+        this.y = Math.random() * height; 
+        this.hue = 270 + Math.random() * 60; // Purple range
+    }
+    reset() {
+        this.x = Math.random() * width;
+        this.y = height + 10;
+        this.size = Math.random() * 1.5 + 0.5;
+        this.speedY = Math.random() * 0.5 + 0.1;
+        this.opacity = Math.random() * 0.4 + 0.3;
+        this.hue = 270 + Math.random() * 60;
+    }
+    update() {
+        this.y -= this.speedY;
+        this.x += Math.sin(this.y * 0.05) * 0.1;
+        if(this.y < 0) this.reset();
+    }
+    draw() {
+        // Neon glow effect
+        ctx.shadowBlur = config.neonGlow;
+        ctx.shadowColor = `hsla(${this.hue}, 100%, 70%, ${this.opacity})`;
+        ctx.fillStyle = `hsla(${this.hue}, 100%, 70%, ${this.opacity})`;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+    }
+}
+function initParticles() {
+    particles = [];
+    for(let i = 0; i < 50; i++) particles.push(new Particle());
+}
+
+// --- Flower Class ---
+class Tulip {
+    constructor(x, targetHeight, delay){
+        this.x = x;
+        this.y = height;
+        this.targetHeight = targetHeight;
+        this.currentHeight = 0;
+        this.delay = delay;
+        this.age = 0;
+        this.bloomProgress = 0;
+        this.leafProgress = 0;
+        this.curvature = (Math.random() - 0.5) * 60;
+        this.swayOffset = Math.random() * Math.PI * 2;
+        this.leafSize = 100 + Math.random() * 50;
+        this.hueShift = (Math.random() - 0.5) * 20;
+        this.neonPhase = Math.random() * Math.PI * 2;
+    }
+
+    update(){
+        this.age++;
+        this.neonPhase += 0.03;
+        if(this.age < this.delay) return;
+        if(this.currentHeight < this.targetHeight)
+            this.currentHeight += (this.targetHeight - this.currentHeight) * 0.015 + config.growSpeed;
+        if(this.currentHeight > this.targetHeight * 0.25)
+            if(this.leafProgress < 1) this.leafProgress += 0.012;
+        if(this.currentHeight > this.targetHeight * 0.85)
+            if(this.bloomProgress < 1) this.bloomProgress += config.bloomSpeed;
+    }
+
+    draw(){
+        if(this.age < this.delay) return;
+        const sway = Math.sin(Date.now() * 0.0015 + this.swayOffset) * (5 + this.bloomProgress * 5) + mouseX;
+        const topX = this.x + this.curvature + sway * (this.currentHeight / this.targetHeight);
+        const topY = height - this.currentHeight;
+        const neonPulse = Math.sin(this.neonPhase) * 0.2 + 0.8;
+        
+        this.drawLeaves(sway, neonPulse);
+        this.drawStem(topX, topY, neonPulse);
+        this.drawFlower(topX, topY, sway, neonPulse);
+    }
+
+    drawStem(topX, topY, neonPulse){
+        ctx.save();
+        ctx.shadowBlur = config.neonGlow * neonPulse;
+        ctx.shadowColor = config.stemColorLight;
+        
+        ctx.beginPath();
+        ctx.moveTo(this.x, height);
+        ctx.quadraticCurveTo(this.x + (topX - this.x)/2, height - this.currentHeight/1.5, topX, topY);
+        
+        // Neon gradient for stem
+        const gradient = ctx.createLinearGradient(this.x, height, topX, topY);
+        gradient.addColorStop(0, config.stemColorDark);
+        gradient.addColorStop(1, config.stemColorLight);
+        
+        ctx.strokeStyle = gradient;
+        ctx.lineWidth = 7 * (this.currentHeight / this.targetHeight);
+        if(ctx.lineWidth < 1) ctx.lineWidth = 1;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    drawLeaves(sway, neonPulse){
+        if(this.leafProgress <= 0.01) return;
+        const s = this.leafProgress;
+        
+        const drawSingleLeaf = (isLeft) => {
+            ctx.save();
+            ctx.shadowBlur = config.neonGlow * 0.7 * neonPulse;
+            ctx.shadowColor = config.leafColorTip;
+            
+            const dir = isLeft ? -1 : 1;
+            const lSize = this.leafSize * s;
+            const tipX = this.x + (25 * dir * s) + sway;
+            const tipY = height - lSize * (isLeft ? 1.05 : 0.95);
+            const ctrlXBase = this.x + (40 * dir * s);
+            const ctrlYBase = height - 50;
+            const ctrlXOuter = this.x + (25 * dir * s) + (sway * 0.5);
+            const ctrlYOuter = height - lSize * 0.4;
+            const ctrlXInner = this.x + (15 * dir * s) + (sway * 0.3);
+            const ctrlYInner = height - lSize * 0.1;
+
+            ctx.beginPath();
+            ctx.moveTo(this.x, height);
+            ctx.quadraticCurveTo(ctrlXBase, ctrlYBase, ctrlXOuter, ctrlYOuter);
+            ctx.quadraticCurveTo(tipX + dir * 5, tipY * 0.95, tipX, tipY);
+            ctx.quadraticCurveTo(ctrlXInner, ctrlYInner, this.x, height);
+            ctx.closePath();
+            
+            // Neon leaf gradient
+            const grad = ctx.createLinearGradient(this.x, height, tipX, tipY);
+            grad.addColorStop(0, config.leafColorBase);
+            grad.addColorStop(1, config.leafColorTip);
+            
+            ctx.fillStyle = grad;
+            ctx.fill();
+            
+            // Leaf veins with neon effect
+            ctx.shadowBlur = config.neonGlow * 0.3;
+            ctx.beginPath();
+            ctx.moveTo(this.x, height);
+            ctx.quadraticCurveTo(this.x + (15 * dir * s) + sway * 0.4, height - lSize * 0.4, tipX, tipY);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            
+            ctx.restore();
+        };
+        
+        drawSingleLeaf(true);
+        drawSingleLeaf(false);
+    }
+
+    drawFlower(x, y, sway, neonPulse){
+        if(this.currentHeight < 10) return;
+        const maxFlowerSize = 65;
+        const size = 10 + (this.bloomProgress * maxFlowerSize);
+        const openFactor = this.bloomProgress;
+        
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(sway * 0.015);
+
+        // Flower glow
+        ctx.shadowBlur = config.neonGlow * 2 * neonPulse;
+        ctx.shadowColor = config.petalColorMid;
+        
+        const drawPetal = (angle, radius, depth, colorLight, colorDark) => {
+            ctx.save();
+            ctx.rotate(angle);
+            const w = radius * 0.8;
+            const h = depth * 1.5;
+            
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(-w/2, -h/4, -w*0.8, -h*0.8, 0, -h);
+            ctx.bezierCurveTo(w*0.8, -h*0.8, w/2, -h/4, 0, 0);
+            ctx.closePath();
+            
+            // Neon petal gradient
+            const grad = ctx.createRadialGradient(0, -h*0.2, 5, 0, -h*0.5, w*2);
+            grad.addColorStop(0, this.adjustHue(colorLight, 20));
+            grad.addColorStop(0.6, this.adjustHue(colorDark, 10));
+            grad.addColorStop(1, this.adjustHue(config.petalColorDark, -10));
+            
+            ctx.fillStyle = grad;
+            ctx.fill();
+            
+            // Neon edge
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+        };
+
+        const innerRadius = size * 0.3;
+        const midRadius = size * 0.6;
+        const outerRadius = size;
+        const budSize = innerRadius * (1 - openFactor * 0.5);
+        
+        // Center bud
+        ctx.fillStyle = this.adjustHue(config.petalColorDark, 10);
+        ctx.beginPath();
+        ctx.arc(0, -budSize*0.8, budSize, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Petal layers
+        for(let i = 0; i < 5; i++){
+            const angle = (i/5) * Math.PI * 2;
+            drawPetal(angle, innerRadius * (0.8 + openFactor * 0.2), innerRadius * (1 + openFactor * 0.5), 
+                     config.petalColorLight, config.petalColorMid);
+        }
+        for(let i = 0; i < 7; i++){
+            const angle = (i/7) * Math.PI * 2 + Math.PI/7;
+            drawPetal(angle, midRadius * (0.8 + openFactor * 0.4), midRadius * 1.5, 
+                     config.petalColorMid, config.petalColorDark);
+        }
+        for(let i = 0; i < 8; i++){
+            const angle = (i/8) * Math.PI * 2;
+            drawPetal(angle, outerRadius * 0.8, outerRadius * 0.7 * openFactor, 
+                     config.petalColorMid, config.petalColorDark);
+        }
+
+        this.drawCenter(maxFlowerSize * 0.8, openFactor);
+        ctx.restore();
+    }
+
+    drawCenter(size, openFactor){
+        if(openFactor < 0.95) return;
+        
+        ctx.save();
+        ctx.shadowBlur = config.neonGlow;
+        ctx.shadowColor = '#ffcc00';
+        
+        ctx.translate(0, 0);
+        ctx.fillStyle = '#fffacd';
+        ctx.beginPath();
+        ctx.fillRect(-1, -size*0.2, 2, size*0.2);
+        
+        // Neon stamen
+        ctx.fillStyle = '#ffcc00';
+        for(let i = 0; i < 8; i++){
+            const angle = (i/8) * Math.PI * 2;
+            const radius = size * 0.3;
+            const sx = Math.cos(angle) * radius * 0.5;
+            const sy = Math.sin(angle) * radius * 0.5 - size * 0.2;
+            
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(sx, sy);
+            ctx.strokeStyle = '#ffcc00';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.arc(sx, sy, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    adjustHue(hex, degree){
+        return adjustColor(hex, degree + this.hueShift);
+    }
+}
+
+function adjustColor(color, amount){
+    let usePound = false;
+    if(color[0] == '#'){color = color.slice(1); usePound = true;}
+    let num = parseInt(color, 16);
+    let r = (num >> 16) + amount; if(r > 255) r = 255; else if(r < 0) r = 0;
+    let b = ((num >> 8) & 0x00FF) + amount; if(b > 255) b = 255; else if(b < 0) b = 0;
+    let g = (num & 0x0000FF) + amount; if(g > 255) g = 255; else if(g < 0) g = 0;
+    return (usePound ? "#" : "") + (g | (b << 8) | (r << 16)).toString(16).padStart(6, '0');
+}
+
+function initFlowers(){
+    flowers = [];
+    const count = config.flowerCount;
+    const centerX = width/2;
+    for(let i = 0; i < count; i++){
+        const x = centerX + (Math.random() + Math.random() - 1) * 150;
+        const h = height * 0.45 + Math.random() * (height * 0.35);
+        const delay = i * 20 + Math.random() * 50;
+        flowers.push(new Tulip(x, h, delay));
+    }
+    flowers.sort((a, b) => a.y - b.y);
+}
+
+// --- Rabbit Class ---
+let rabbit;
+function initRabbit(){
+    rabbit = {
+        x: width/2,
+        y: height - 50,
+        dir: Math.random() < 0.5 ? -1 : 1,
+        speed: 1 + Math.random() * 1,
+        jumpProgress: 0,
+        neonPhase: Math.random() * Math.PI * 2
+    };
+}
+
+function drawRabbit(){
+    rabbit.jumpProgress += 0.05;
+    rabbit.neonPhase += 0.03;
+    const jump = Math.sin(rabbit.jumpProgress) * 10;
+    const neonPulse = Math.sin(rabbit.neonPhase) * 0.3 + 0.7;
+    
+    rabbit.x += rabbit.dir * rabbit.speed;
+    if(rabbit.x < 50 || rabbit.x > width - 50) rabbit.dir *= -1;
+
+    ctx.save();
+    ctx.translate(rabbit.x, height - 30 - jump);
+    
+    // Rabbit neon glow
+    ctx.shadowBlur = config.neonGlow * neonPulse;
+    ctx.shadowColor = '#ff66ff';
+    
+    // Body with neon outline
+    ctx.fillStyle = "#2a0033";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 12 * 1.8, 16 * 1.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.strokeStyle = "#ff66ff";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Head
+    ctx.beginPath();
+    ctx.arc(0, -15 * 1.8, 8 * 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Ears
+    ctx.beginPath();
+    ctx.ellipse(-5 * 1.8, -25 * 1.8, 3 * 1.8, 12 * 1.8, 0, 0, Math.PI * 2);
+    ctx.ellipse(5 * 1.8, -25 * 1.8, 3 * 1.8, 12 * 1.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Eyes with neon glow
+    ctx.shadowBlur = config.neonGlow * 2;
+    ctx.shadowColor = '#00ffff';
+    ctx.fillStyle = "#00ffff";
+    ctx.beginPath();
+    ctx.arc(-3 * 1.8, -16 * 1.8, 2 * 1.8, 0, Math.PI * 2);
+    ctx.arc(3 * 1.8, -16 * 1.8, 2 * 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    
+    ctx.restore();
+}
+
+// --- Background with gradient ---
+function drawBackground() {
+    // Dark purple gradient background
+    const gradient = ctx.createRadialGradient(
+        width/2, height + 100, 100,
+        width/2, height, 600
+    );
+    gradient.addColorStop(0, '#2a0033');
+    gradient.addColorStop(0.4, '#1a0022');
+    gradient.addColorStop(1, config.bgColor);
+    
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, width, height);
+    
+    // Add subtle grid for neon effect
+    ctx.strokeStyle = 'rgba(157, 0, 255, 0.1)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 15]);
+    
+    // Draw grid lines
+    for(let x = 0; x < width; x += 50) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+    }
+    for(let y = 0; y < height; y += 50) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+    }
+    
+    ctx.setLineDash([]);
+}
+
+// --- Animation Loop ---
+function animate(){
+    drawBackground();
+    
+    flowers.forEach(f => { f.update(); f.draw(); });
+    particles.forEach(p => { p.update(); p.draw(); });
+    drawRabbit();
+    
+    requestAnimationFrame(animate);
+}
+
+// --- Start ---
+resize();
+animate();
+</script>
+</body>
+</html>
